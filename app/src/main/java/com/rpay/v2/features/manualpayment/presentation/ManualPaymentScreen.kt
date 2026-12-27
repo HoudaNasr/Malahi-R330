@@ -22,20 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,7 +49,6 @@ import com.rpay.v2.R
 import com.rpay.v2.core.utils.presentation.ResultDialogOverlay
 import com.rpay.v2.core.utils.presentation.rememberPosScale
 import com.rpay.v2.domain.config.UiMode
-import com.rpay.v2.domain.machine.OutOfServiceReason
 import com.rpay.v2.features.manualpayment.presentation.ManualPaymentContract.DialogState
 import com.rpay.v2.features.manualpayment.presentation.ManualPaymentContract.Intent
 import com.rpay.v2.features.manualpayment.presentation.ManualPaymentContract.State
@@ -63,17 +57,11 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun ManualPaymentScreen(
-    viewModel: ManualPaymentViewModel = hiltViewModel(),
-    onOpenSettings: () -> Unit = {}
+    viewModel: ManualPaymentViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
 
-    ManualPaymentSideEffects(state, viewModel, onOpenSettings)
-
-    state.outOfServiceReason?.let { reason ->
-        ManualOutOfServiceScreen(reason = reason, state = state, onIntent = viewModel::onIntent)
-        return
-    }
+    ManualPaymentSideEffects(state, viewModel)
 
     Box(modifier = Modifier.fillMaxSize()) {
         AmountEntryContent(state = state, onIntent = viewModel::onIntent)
@@ -121,9 +109,6 @@ private fun AmountEntryContent(
             modifier = Modifier
                 .size(logoSize)
                 .align(Alignment.CenterHorizontally)
-                .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { onIntent(Intent.LogoLongPressed) })
-                }
         )
 
         Box(
@@ -200,14 +185,6 @@ private fun AmountEntryContent(
 
                 FooterInfo(state = state, textColor = Color.White)
             }
-        }
-
-        if (state.showPasswordDialog) {
-            ManualPasswordDialog(
-                error = state.passwordError,
-                onDismiss = { onIntent(Intent.PasswordDialogDismissed) },
-                onSubmit = { onIntent(Intent.PasswordSubmitted(it)) }
-            )
         }
     }
 }
@@ -304,8 +281,7 @@ private fun ProcessingOverlay() {
 @Composable
 private fun ManualPaymentSideEffects(
     state: State,
-    viewModel: ManualPaymentViewModel,
-    onOpenSettings: () -> Unit
+    viewModel: ManualPaymentViewModel
 ) {
     val context = LocalContext.current
 
@@ -319,7 +295,6 @@ private fun ManualPaymentSideEffects(
     LaunchedEffect(Unit) {
         viewModel.uiEffects.collect { effect ->
             when (effect) {
-                UiEffect.NavigateToSettings -> onOpenSettings()
                 UiEffect.GetTid -> viewModel.getNearPayTid()
                 is UiEffect.ShowToast ->
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
@@ -329,130 +304,17 @@ private fun ManualPaymentSideEffects(
 }
 
 @Composable
-private fun ManualOutOfServiceScreen(
-    reason: OutOfServiceReason,
-    state: State,
-    onIntent: (Intent) -> Unit
-) {
-    val (title, message, icon) = when (reason) {
-        OutOfServiceReason.MAINTENANCE ->
-            Triple("Machine Under Maintenance", stringResource(R.string.maintenance), R.drawable.maintenance)
-
-        OutOfServiceReason.SUBSCRIPTION_EXPIRED ->
-            Triple("Subscription Expired", stringResource(R.string.subscription_expired), R.drawable.stoppedworking)
-
-        // Not used here (no USB), kept so the when stays exhaustive.
-        OutOfServiceReason.NOT_CONNECTED ->
-            Triple("Not Available", stringResource(R.string.maintenance), R.drawable.maintenance)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
-    ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(R.drawable.logo),
-                contentDescription = "Logo",
-                modifier = Modifier
-                    .size(140.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onIntent(Intent.LogoLongPressed) })
-                    }
-            )
-            Spacer(Modifier.height(10.dp))
-            Image(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(80.dp))
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = title,
-                color = Color.Red,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
-                fontSize = MaterialTheme.typography.headlineMedium.fontSize,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = message,
-                color = Color.Red,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
-        ) {
-            FooterInfo(state = state, textColor = colorResource(R.color.primary))
-        }
-
-        if (state.showPasswordDialog) {
-            ManualPasswordDialog(
-                error = state.passwordError,
-                onDismiss = { onIntent(Intent.PasswordDialogDismissed) },
-                onSubmit = { onIntent(Intent.PasswordSubmitted(it)) }
-            )
-        }
-    }
-}
-
-@Composable
 private fun FooterInfo(state: State, textColor: Color) {
-    val info = buildList {
-        add("v${state.appVersion}")
-        if (state.deviceSn.isNotBlank()) add(state.deviceSn)
-        if (state.deviceTid.isNotBlank()) add("TID: ${state.deviceTid}")
-    }.joinToString("  •  ")
+    if (state.deviceTid.isBlank()) return
 
     Text(
-        text = info,
+        text = "TID: ${state.deviceTid}",
         color = textColor,
         fontSize = MaterialTheme.typography.bodySmall.fontSize,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp)
-    )
-}
-
-@Composable
-private fun ManualPasswordDialog(
-    error: String?,
-    onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit
-) {
-    var password by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Password Required") },
-        text = {
-            Column {
-                Text("Please enter the password to access settings.")
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    placeholder = { Text("Enter Password") },
-                    singleLine = true
-                )
-                if (!error.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = { Button(onClick = { onSubmit(password) }) { Text("OK") } },
-        dismissButton = { Button(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 

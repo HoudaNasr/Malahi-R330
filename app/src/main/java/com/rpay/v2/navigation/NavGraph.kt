@@ -85,11 +85,7 @@ fun NavGraph(
         }
 
         composable(Destination.ManualPayment.route) {
-            ManualPaymentScreen(
-                onOpenSettings = {
-                    navController.navigate("settings")
-                }
-            )
+            ManualPaymentScreen()
         }
     }
 }

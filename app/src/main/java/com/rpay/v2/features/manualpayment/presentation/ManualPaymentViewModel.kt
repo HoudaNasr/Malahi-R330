@@ -11,7 +11,6 @@ import com.rpay.v2.core.utils.toBitmap
 import com.rpay.v2.data.repository.AppPreferencesRepository
 import com.rpay.v2.domain.config.UiConfigProvider
 import com.rpay.v2.domain.hardware.ReceiptPrinter
-import com.rpay.v2.domain.machine.OutOfServiceReason
 import com.rpay.v2.domain.model.QrDiscountType
 import com.rpay.v2.domain.transactions.HandlePaymentApprovalUseCase
 import com.rpay.v2.features.manualpayment.presentation.ManualPaymentContract.DialogState
@@ -26,7 +25,6 @@ import io.nearpay.sdk.data.models.TransactionReceipt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,7 +56,6 @@ class ManualPaymentViewModel @Inject constructor(
 
     init {
         observeNearPayEvents()
-        viewModelScope.launch { loadPosAvailability() }
         viewModelScope.launch { loadInitialState() }
     }
 
@@ -70,15 +67,6 @@ class ManualPaymentViewModel @Inject constructor(
             Intent.PayPressed -> startPayment()
             Intent.ClearDialog -> _state.update { it.copy(dialogState = DialogState.None) }
 
-            Intent.LogoLongPressed -> _state.update {
-                it.copy(showPasswordDialog = true, passwordError = null)
-            }
-
-            Intent.PasswordDialogDismissed -> _state.update {
-                it.copy(showPasswordDialog = false, passwordError = null)
-            }
-
-            is Intent.PasswordSubmitted -> validatePassword(intent.value)
             is Intent.PaymentApproved -> onPaymentApproved(intent.data, intent.transactionTypeLookup)
             is Intent.PaymentFailed -> onPaymentFailed(intent.value.reason)
             is Intent.TidReceived -> updateDeviceTid(intent.tid)
@@ -98,22 +86,6 @@ class ManualPaymentViewModel @Inject constructor(
             )
         }
         if (tid.isBlank()) _uiEffects.emit(UiEffect.GetTid)
-    }
-
-    /** Same as kiosk but without the USB check. */
-    private suspend fun loadPosAvailability() {
-        combine(
-            prefsRepo.observableSystemOutService(),
-            prefsRepo.isSubscriptionValid()
-        ) { isSystemOutService, isSubscriptionValid ->
-            when {
-                isSystemOutService -> OutOfServiceReason.MAINTENANCE
-                !isSubscriptionValid -> OutOfServiceReason.SUBSCRIPTION_EXPIRED
-                else -> null
-            }
-        }.collect { reason ->
-            _state.update { it.copy(outOfServiceReason = reason) }
-        }
     }
 
     private fun observeNearPayEvents() {
@@ -259,7 +231,7 @@ class ManualPaymentViewModel @Inject constructor(
             .onFailure { e -> _uiEffects.emit(UiEffect.ShowToast("Transaction Failure: ${e.message ?: "Transaction failed"}")) }
     }
 
-    // ───────────────────────────── TID / settings ─────────────────────────────
+    // ───────────────────────────── TID ─────────────────────────────
 
     fun getNearPayTid() {
         nearPayManager.getTid { tid ->
@@ -271,17 +243,6 @@ class ManualPaymentViewModel @Inject constructor(
         viewModelScope.launch {
             prefsRepo.setDeviceTid(tid)
             _state.update { it.copy(deviceTid = tid) }
-        }
-    }
-
-    private fun validatePassword(entered: String) {
-        viewModelScope.launch {
-            if (entered == prefsRepo.getDevicePassword()) {
-                _state.update { it.copy(showPasswordDialog = false) }
-                _uiEffects.emit(UiEffect.NavigateToSettings)
-            } else {
-                _state.update { it.copy(passwordError = "Incorrect password") }
-            }
         }
     }
 
