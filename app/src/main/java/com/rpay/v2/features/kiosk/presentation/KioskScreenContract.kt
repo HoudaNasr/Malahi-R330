@@ -23,6 +23,7 @@ object KioskScreenContract {
         val deviceSn: String = "",
         val deviceTid: String = "",
         val transactionId: String = "",
+        val lastTransaction: PaymentData? = null,
         val showPasswordDialog: Boolean = false,
         val passwordError: String? = null,
         val errorMessage: String? = null

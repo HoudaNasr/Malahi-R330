@@ -13,11 +13,15 @@ import com.rpay.v2.features.pay.domain.PaymentData
 import com.rpay.v2.core.payment.RefactoredNearPayManager
 import com.rpay.v2.core.utils.Frame
 import com.rpay.v2.core.utils.FrameParser
+import com.rpay.v2.core.utils.toBitmap
+import com.rpay.v2.core.utils.toReceiptLines
 import com.rpay.v2.domain.config.UiConfigProvider
+import com.rpay.v2.domain.hardware.ReceiptPrinter
 import com.rpay.v2.domain.kiosk.TransportData
 import com.rpay.v2.domain.model.QrDiscountType
 import com.rpay.v2.features.pay.domain.PaymentResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.nearpay.sdk.data.models.TransactionReceipt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -53,6 +57,7 @@ class KioskScreenViewModel @Inject constructor(
     private val nearPayManager: RefactoredNearPayManager,
     private val uiConfigProvider: UiConfigProvider,
     private val transport: TransportData,
+    private val receiptPrinter: ReceiptPrinter,
 ) : BaseViewModel<KioskScreenContract.State, KioskScreenContract.Intent>(
     KioskScreenContract.State()
 ) {
@@ -629,7 +634,8 @@ class KioskScreenViewModel @Inject constructor(
         val transactionUuid = receipt?.transaction_uuid
         val authCode = receipt?.approval_code?.value
 
-        _state.update { it.copy(transactionId = transactionUuid ?: it.transactionId , isProcessing = false) }
+        _state.update { it.copy(transactionId = transactionUuid ?: it.transactionId , isProcessing = false , lastTransaction = paymentData) }
+
         log("onPaymentApproved ref=${request.reference} uuid=$transactionUuid auth=$authCode")
 
         viewModelScope.launch {
@@ -645,6 +651,7 @@ class KioskScreenViewModel @Inject constructor(
                 authCode?.let { put("AuthCode", it) }
             }
             finishPayment(request, response)
+            printReceipt(receipt)
         }
         viewModelScope.launch {
             val transactionUseCaseResult = handlePaymentApprovalUseCase(
@@ -683,6 +690,35 @@ class KioskScreenViewModel @Inject constructor(
                 else -> buildFailedResponse(request, message ?: "Payment failed")
             }
             finishPayment(request, response)
+        }
+    }
+
+    /** Renders the NearPay receipt to a bitmap and prints it on the R330 printer. Failures are logged only. */
+    private suspend fun printReceipt(receipt: TransactionReceipt?) {
+        if (receipt == null) {
+            log("printReceipt: no receipt in the NearPay result, nothing to print")
+            return
+        }
+        try {
+            log("printReceipt: rendering receipt ${receipt.transaction_uuid}")
+            val bitmap = receipt.toBitmap(context)
+            if (bitmap == null) {
+                log("printReceipt: NearPay returned no receipt image")
+                return
+            }
+            log("printReceipt: printing ${bitmap.width}x${bitmap.height}")
+            receiptPrinter.printBitmap(bitmap)
+                .onSuccess { log("printReceipt: receipt printed") }
+                .onFailure { log("printReceipt: print failed: ${it.message}") }
+            delay(7_000)
+            val lines = receipt.toReceiptLines(terminalSn = prefsRepo.getTerminalSn())
+            receiptPrinter.printLines(lines)
+                .onSuccess { log("printReceipt: receipt printed") }
+                .onFailure { log("printReceipt: print failed: ${it.message}") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("printReceipt: unexpected error: ${e.message}")
         }
     }
 
