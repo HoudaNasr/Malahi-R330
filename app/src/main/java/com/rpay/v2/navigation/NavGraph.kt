@@ -1,5 +1,6 @@
 package com.rpay.v2.navigation
 
+import com.rpay.v2.features.manualpayment.presentation.ManualPaymentScreen
 import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +78,14 @@ fun NavGraph(
 
         composable(Destination.KioskMachine.route) {
             KioskScreen (
+                onOpenSettings = {
+                    navController.navigate("settings")
+                }
+            )
+        }
+
+        composable(Destination.ManualPayment.route) {
+            ManualPaymentScreen(
                 onOpenSettings = {
                     navController.navigate("settings")
                 }

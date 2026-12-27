@@ -139,6 +139,14 @@ object MachineSystemMapper {
                     isPosStartSession = null
                 )
 
+            // TODO: confirm the backend lookup values for manual payment
+            GeneralSystemType.MANUAL_PAYMENT ->
+                BackendMachineConfig(
+                    machineTypeLookup = "manual_payment",
+                    paymentMethodsLookup = PAYMENT_BANK_CARD,
+                    isPosStartSession = null
+                )
+
             GeneralSystemType.SEMNOX_MACHINE ->
                 BackendMachineConfig(
                     machineTypeLookup = MACHINE_GAME,

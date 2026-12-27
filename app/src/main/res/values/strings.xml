@@ -64,4 +64,8 @@
     <string name="scan_qr_using_portal">Scan this QR code using the Portal application.</string>
     <string name="scan_to_unlock_pos">Scan to Unlock POS</string>
     <string name="close">Close</string>
+    <string name="manual_payment">Manual Payment</string>
+    <string name="enter_amount">Enter Amount\nأدخل المبلغ</string>
+    <string name="manual_payment_success">Payment successful\n%1$s SAR\nتمت عملية الدفع بنجاح</string>
+    <string name="manual_payment_failed">Payment failed\nفشلت عملية الدفع</string>
 </resources>

@@ -17,6 +17,7 @@ sealed class Destination(val route: String) {
     // Photo Machine
     object KioskMachine : Destination("kiosk_machine")
     object SemnoxMachine : Destination("semnox_machine")
+    object ManualPayment : Destination("manual_payment")
     object SettingsScreen : Destination("settings_screen")
     object AdminSettingsScreen : Destination("admin_settings_screen")
 

@@ -60,6 +60,25 @@ fun SystemsMainContent(
     val scale = rememberPosScale()
 
     var showKioskConfirmation by remember { mutableStateOf(false) }
+    var showManualConfirmation by remember { mutableStateOf(false) }
+    if (showManualConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showManualConfirmation = false },
+            title = { Text("Confirm selection") },
+            text = { Text("Do you want to select Manual Payment and continue?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showManualConfirmation = false
+                        onSystemSelected(GeneralSystemType.MANUAL_PAYMENT)
+                    }
+                ) { Text("Proceed") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualConfirmation = false }) { Text("Cancel") }
+            }
+        )
+    }
     if (showKioskConfirmation) {
         AlertDialog(
             onDismissRequest = { showKioskConfirmation = false },
@@ -149,6 +168,19 @@ fun SystemsMainContent(
                         onClick = {
                             showKioskConfirmation = true
                             onIntent(SystemsIntent.MainSelected(MainSystemType.KIOSK_MACHINE))
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 💳 Manual payment (amount entered on the POS)
+                    SystemCard(
+                        title = "Manual Payment",
+                        icon = painterResource(id = R.drawable.point_of_sale),
+                        selected = state.selectedMain == MainSystemType.MANUAL_PAYMENT,
+                        onClick = {
+                            showManualConfirmation = true
+                            onIntent(SystemsIntent.MainSelected(MainSystemType.MANUAL_PAYMENT))
                         }
                     )
                 }

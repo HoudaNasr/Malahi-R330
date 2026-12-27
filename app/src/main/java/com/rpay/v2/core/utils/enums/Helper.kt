@@ -75,6 +75,7 @@ fun GeneralSystemType.toRoute(): String {
         GeneralSystemType.SETTINGS_SCREEN -> Destination.SettingsScreen.route
         GeneralSystemType.ADMIN_SETTINGS_SCREEN -> Destination.AdminSettingsScreen.route
         GeneralSystemType.SEMNOX_MACHINE -> Destination.SemnoxMachine.route
+        GeneralSystemType.MANUAL_PAYMENT -> Destination.ManualPayment.route
         GeneralSystemType.VENDING_MACHINE -> TODO()
     }
 }

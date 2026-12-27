@@ -11,7 +11,8 @@ enum class GeneralSystemType(val value: String) {
     VENDING_QR_PAYMENT("vending_qr_payment"),
     MACHINE_QR_PAYMENT("machine_qr_payment"),
     KIOSK_MACHINE("kiosk_machine"),
-    SEMNOX_MACHINE("semnox_machine");
+    SEMNOX_MACHINE("semnox_machine"),
+    MANUAL_PAYMENT("manual_payment");
 
 
     companion object {
